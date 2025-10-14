@@ -18,7 +18,7 @@
 
     Mozzi is licensed under the GNU Lesser General Public Licence (LGPL) Version 2.1 or later.
 */
-//#define MOZZI_CONTROL_RATE 128 // quite fast, keeps modulation smooth
+#define MOZZI_CONTROL_RATE 128 // quite fast, keeps modulation smooth
 
 #include <Tone.h>
 #include <Mozzi.h>
@@ -54,7 +54,7 @@ byte gain_j = 0;
 
 
 
-int decay = 2;
+int decay = 4;
 
 // const int BUTTON_PIN = 13;  // set the digital input pin for the button
 // const int BUTTON_PIN_B = 12;  // set the digital input pin for the button
@@ -80,6 +80,11 @@ const int BUTTON_PIN_J = 2;   // set the digital input pin for the button
 
 const int POT = A0;
 
+const int LED0 = 13;
+const int LED1 = A1;
+const int LED2 = A2;
+const int LED3 = A3;
+
 char button_state, previous_button_state;      // variable for reading the pushbutton status
 char button_state_b, previous_button_state_b;  // variable for reading the pushbutton status
 char button_state_c, previous_button_state_c;  // variable for reading the pushbutton status
@@ -91,7 +96,11 @@ char button_state_h, previous_button_state_h;  // variable for reading the pushb
 char button_state_i, previous_button_state_i;  // variable for reading the pushbutton status
 char button_state_j, previous_button_state_j;  // variable for reading the pushbutton status
 
-int current_scale = 0;
+
+
+int current_scale = 2;
+int lastCount = 0;
+
 int scales[7][10] = {
   { NOTE_A3, NOTE_B3, NOTE_C4, NOTE_D4, NOTE_E4, NOTE_F4, NOTE_G4, NOTE_A4, NOTE_B4, NOTE_C5 },     // c major
   { NOTE_B3, NOTE_CS4, NOTE_D4, NOTE_E4, NOTE_FS4, NOTE_G4, NOTE_A4, NOTE_B4, NOTE_CS5, NOTE_D5 },  // D major
@@ -117,6 +126,14 @@ void setup() {
   pinMode(BUTTON_PIN_H, INPUT_PULLUP);
   pinMode(BUTTON_PIN_I, INPUT_PULLUP);
   pinMode(BUTTON_PIN_J, INPUT_PULLUP);
+
+  pinMode(LED0, OUTPUT);
+  pinMode(LED1, OUTPUT);
+  pinMode(LED2, OUTPUT);
+  pinMode(LED3, OUTPUT);
+
+  // turn LED0 on 
+  digitalWrite(LED0, HIGH);
 }
 
 void selectScale() {
@@ -135,6 +152,35 @@ void selectScale() {
   jSin.setFreq(scales[current_scale][9]);
 }
 
+
+void lightLED(int count) {
+  if(count != lastCount) {
+    lastCount = count;
+
+    Serial.print(count);
+    Serial.println(" total buttons pressed");
+
+    if(count < 1) {
+      digitalWrite(LED1, LOW);
+      digitalWrite(LED2, LOW);
+      digitalWrite(LED3, LOW);     
+    } else if( count == 1) {
+      digitalWrite(LED1, HIGH);
+      digitalWrite(LED2, LOW);
+      digitalWrite(LED3, LOW);     
+    } else if( count == 2) {
+      digitalWrite(LED1, HIGH);
+      digitalWrite(LED2, HIGH);
+      digitalWrite(LED3, LOW);     
+    } else {
+      digitalWrite(LED1, HIGH);
+      digitalWrite(LED2, HIGH);
+      digitalWrite(LED3, HIGH);     
+    }
+
+  } 
+}
+
 void checkButtons() {
   // read the state of the pushbutton value:
   button_state = digitalRead(BUTTON_PIN);
@@ -147,6 +193,7 @@ void checkButtons() {
   button_state_h = digitalRead(BUTTON_PIN_H);
   button_state_i = digitalRead(BUTTON_PIN_I);
   button_state_j = digitalRead(BUTTON_PIN_J);
+
 
   // has the button state changed?
   if (button_state != previous_button_state) {
@@ -200,6 +247,7 @@ void checkButtons() {
       gain_i = 255;
     }
   }
+
   if (button_state_j != previous_button_state_j) {
     if (button_state_j == HIGH) {
       gain_j = 255;
@@ -217,6 +265,7 @@ void checkButtons() {
   previous_button_state_h = button_state_h;
   previous_button_state_i = button_state_i;
   previous_button_state_j = button_state_j;
+
 }
 
 
@@ -232,71 +281,87 @@ void updateControl() {
     selectScale();
   }
 
+  int bcount = 0;
+
   // as byte, this will automatically roll around to 255 when it passes 0
   if (gain >= decay) {
     gain = gain - decay;
+    bcount++;
   } else {
     gain = 0;
   }
 
   if (gain_b >= decay) {
     gain_b = gain_b - decay;
+    bcount++;
   } else {
     gain_b = 0;
   }
 
   if (gain_c >= decay) {
     gain_c = gain_c - decay;
+    bcount++;
   } else {
     gain_c = 0;
   }
 
   if (gain_d >= decay) {
     gain_d = gain_d - decay;
+    bcount++;
   } else {
     gain_d = 0;
   }
 
   if (gain_e >= decay) {
     gain_e = gain_e - decay;
+    bcount++;
   } else {
     gain_e = 0;
   }
 
   if (gain_f >= decay) {
     gain_f = gain_f - decay;
+    bcount++;
   } else {
     gain_f = 0;
   }
 
   if (gain_g >= decay) {
     gain_g = gain_g - decay;
+    bcount++;
   } else {
     gain_g = 0;
   }
 
   if (gain_h >= decay) {
     gain_h = gain_h - decay;
+    bcount++;
   } else {
     gain_h = 0;
   }
 
   if (gain_i >= decay) {
     gain_i = gain_i - decay;
+    bcount++;
   } else {
     gain_i = 0;
   }
 
   if (gain_j >= decay) {
     gain_j = gain_j - decay;
+    bcount++;
   } else {
     gain_j = 0;
   }
+
+  lightLED(bcount);
 }
 
 
 AudioOutput updateAudio() {
   long asig = 0;
+
+  
 
   if (gain > 0) asig += aSin.next() * gain;
   if (gain_b > 0) asig += bSin.next() * gain_b;
@@ -320,7 +385,7 @@ AudioOutput updateAudio() {
   // gSin.next()*gain_g +
   // hSin.next()*gain_h;
 
-  return MonoOutput::fromAlmostNBit(19, asig);
+  return MonoOutput::fromAlmostNBit(17, asig).clip();
 }
 
 
